@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<!-- Viewer frame. The portal loads this page in a sandboxed frame without same-origin rights, so the
+     dashboard runs in an isolated origin: it cannot read the login session or call the portal's data.
+     The portal hands the dashboard file over by message; this page writes it into itself. The rules
+     below allow only what the dashboards need: their inline code, the chart, map and PDF libraries
+     from three public code hosts, and map tiles. No outgoing data connections. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://*.basemaps.cartocdn.com https://unpkg.com; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Dashboard</title>
+</head>
+<body>
+<script>
+(function () {
+  if (window.parent === window) return;   // only meaningful inside the portal
+  var done = false;
+  window.addEventListener('message', function (e) {
+    if (done || e.source !== window.parent || !e.data || e.data.type !== 'lumina:dashboard' || typeof e.data.html !== 'string') return;
+    done = true;
+    document.open();
+    document.write(e.data.html);
+    document.close();
+  });
+  window.parent.postMessage({ type: 'lumina:frame-ready' }, '*');
+})();
+</script>
+</body>
+</html>
