@@ -579,8 +579,11 @@
     try {
       const bytes = await P.download(pub.storage_path, (got, total) => {
         if (viewing !== pub.id) return;
-        if (total) $('v-bar').style.width = Math.min(100, got / total * 100).toFixed(1) + '%';
-        $('v-status').textContent = 'Loading the dashboard, ' + nf1.format(got / 1e6) + (total ? ' of ' + nf1.format(total / 1e6) : '') + ' MB';
+        if (!total) return;                       // size unknown: the bar waits, the line stays "Loading the dashboard..."
+        const pct = Math.min(100, got / total * 100);
+        $('v-bar').style.width = pct.toFixed(1) + '%';
+        // progress in per cent only: clients do not see how large the data behind a dashboard is
+        $('v-status').textContent = 'Loading the dashboard, ' + nf.format(Math.floor(pct)) + ' %';
       });
       if (viewing !== pub.id) return;
       $('v-status').textContent = 'Opening...';
