@@ -592,7 +592,7 @@
       pendingHtml = html;
       frame = el('iframe', { title: 'Dashboard ' + (plantName(pub.plant_id) || pub.title), allow: 'fullscreen', referrerpolicy: 'no-referrer' });
       frame.setAttribute('sandbox', SANDBOX);
-      frame.src = 'frame.html';
+      frame.src = 'frame.html?v=' + encodeURIComponent((window.PORTAL_CONFIG || {}).version || '');   // this build's frame page, never an old cached one
       bridge = newBridge(frame, pub);
       $('v-body').prepend(frame);
       const mine = frame;
