@@ -121,7 +121,7 @@ td .sub{display:block; color:var(--mute); font-size:13px; margin-top:3px;}
 .vbar .title{flex:1; min-width:0; color:var(--cream); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .vbar .title .meta{margin-left:14px;}
 .vbody{position:relative; flex:1;}
-.vbody iframe{position:absolute; inset:0; width:100%; height:100%; border:0; background:#fff;}
+.vbody iframe{position:absolute; inset:0; width:100%; height:100%; border:0; background:#161D2A;}   /* the dashboards' own background */
 .loading{position:absolute; inset:0; z-index:2; background:var(--night); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; color:var(--mute);}
 .bar{width:min(360px,70vw); height:2px; background:var(--hair);}
 .bar i{display:block; height:100%; width:0; background:var(--gold); transition:width .2s ease;}

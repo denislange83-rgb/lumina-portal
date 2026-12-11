@@ -10,7 +10,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://*.basemaps.cartocdn.com https://unpkg.com; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
 <title>Dashboard</title>
+<style>html,body{margin:0;background:#161D2A}</style>
 </head>
 <body>
 <script>
@@ -33,6 +35,13 @@
     done = true;
     document.open();
     window.addEventListener('click', newTab, true);   // added after open(), which clears earlier listeners
+    // tell the portal when the dashboard is loaded and drawn, so its loading screen stays until then (no blank
+    // frame while a large dashboard is read): after the load event, two animation frames = painted
+    window.addEventListener('load', function () {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { window.parent.postMessage({ type: 'lumina:dashboard-shown' }, '*'); });
+      });
+    });
     document.write(e.data.html);
     document.close();
   });

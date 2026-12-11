@@ -618,6 +618,15 @@
       frame.contentWindow.postMessage({ type: 'lumina:dashboard', html: pendingHtml }, '*');
       pendingHtml = null;
       if (bridge && bridge.frame === frame) bridge.open = true;
+      // the loading screen stays until the dashboard is drawn (lumina:dashboard-shown); a large dashboard
+      // takes a few seconds to read. Never longer than 30 s, whatever happens in the frame.
+      $('v-bar').style.width = '100%';
+      $('v-status').textContent = 'Opening...';
+      const mine = frame;
+      setTimeout(() => { if (frame === mine) $('v-loading').hidden = true; }, 30000);
+      return;
+    }
+    if (type === 'lumina:dashboard-shown') {
       $('v-loading').hidden = true;
       return;
     }
