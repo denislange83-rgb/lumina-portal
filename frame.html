@@ -17,10 +17,22 @@
 (function () {
   if (window.parent === window) return;   // only meaningful inside the portal
   var done = false;
+  // Links to other sites open in a new tab instead of replacing the dashboard inside this frame. The portal
+  // trusts messages from this frame's window (outage decisions), so no foreign page may load in here.
+  function newTab(ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+    if (!a || a.hasAttribute('download')) return;
+    var t = (a.getAttribute('target') || '').toLowerCase();
+    if (t && t !== '_self') return;
+    if (!/^\s*https?:/i.test(a.getAttribute('href') || '')) return;
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
+  }
   window.addEventListener('message', function (e) {
     if (done || e.source !== window.parent || !e.data || e.data.type !== 'lumina:dashboard' || typeof e.data.html !== 'string') return;
     done = true;
     document.open();
+    window.addEventListener('click', newTab, true);   // added after open(), which clears earlier listeners
     document.write(e.data.html);
     document.close();
   });

@@ -1,6 +1,7 @@
 /* Lumina Energy client portal: login session and calls to Supabase, with plain fetch (no library).
    Auth:    /auth/v1/otp (send code), /auth/v1/verify (code to session), /auth/v1/token (refresh), /auth/v1/logout
    Data:    /rest/v1/<table> and /rest/v1/rpc/<function>, every row filtered by the database rules
+   Edge:    /functions/v1/<name> (Add person on the Access page), with the user's own session
    Files:   /storage/v1/object/authenticated/results/<path>, read with the user's own token
    The session sits in this browser's local storage under one key and ends after MAX_AGE_DAYS. */
 'use strict';
@@ -130,6 +131,8 @@
 
     select(table, query) { return authed('/rest/v1/' + table + '?' + query); },
     rpc(fn, args) { return authed('/rest/v1/rpc/' + fn, { method: 'POST', body: args }); },
+    // a Supabase Edge Function, called with the user's own session (the function checks it with the database)
+    fn(name, body) { return authed('/functions/v1/' + name, { method: 'POST', body }); },
 
     // Download a file from the results bucket with the user's token, reporting progress.
     async download(path, onProgress) {
