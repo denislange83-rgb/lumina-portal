@@ -11,7 +11,7 @@
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="assets/fonts.css">
-<link rel="stylesheet" href="assets/portal.css?v=202612111629">
+<link rel="stylesheet" href="assets/portal.css?v=202612111702">
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
@@ -135,8 +135,8 @@
   <form id="ax-add-form" novalidate>
     <div id="ax-add-1">
       <h2 id="ax-add-h" tabindex="-1">Add a person</h2>
-      <p class="ax-dlg-sub">They sign in at the portal with this e-mail address and a one-time code. Nothing is sent to
-        them now: you send the welcome text yourself.</p>
+      <p class="ax-dlg-sub">They sign in at the portal with this e-mail address and a one-time code; there is no
+        password.</p>
       <label class="field"><span>E-mail address</span>
         <input type="email" id="ax-add-email" autocomplete="off" spellcheck="false" maxlength="254" required></label>
       <label class="field"><span>Client</span><select id="ax-add-org" required></select></label>
@@ -148,6 +148,8 @@
           Only these plants</label>
         <div class="ax-add-plants" id="ax-add-plants" hidden></div>
       </fieldset>
+      <label class="ax-opt ax-add-mail"><input type="checkbox" id="ax-add-invite" checked>
+        <span>Send the welcome e-mail<span class="ax-sub">with the portal address and how to sign in; only for a new login</span></span></label>
       <p class="msg" id="ax-add-msg" role="status" aria-live="polite"></p>
       <div class="row">
         <button class="btn" id="ax-add-go" type="submit">Add person</button>
@@ -157,8 +159,10 @@
     <div id="ax-add-2" hidden>
       <h2 id="ax-add-done-h" tabindex="-1">Added</h2>
       <p class="ax-dlg-sub" id="ax-add-res"></p>
-      <label class="field"><span>Text for your welcome e-mail</span>
-        <textarea id="ax-add-text" rows="4" readonly></textarea></label>
+      <div id="ax-add-textwrap">
+        <label class="field"><span>Text for your own e-mail</span>
+          <textarea id="ax-add-text" rows="4" readonly></textarea></label>
+      </div>
       <div class="row">
         <button class="btn" id="ax-add-copy" type="button">Copy text</button>
         <button class="btn ghost" id="ax-add-close" type="button">Close</button>
@@ -179,9 +183,9 @@
   </div>
 </div>
 
-<script src="config.js?v=202612111629"></script>
-<script src="assets/api.js?v=202612111629"></script>
-<script src="assets/access.js?v=202612111629"></script>
-<script src="assets/app.js?v=202612111629"></script>
+<script src="config.js?v=202612111702"></script>
+<script src="assets/api.js?v=202612111702"></script>
+<script src="assets/access.js?v=202612111702"></script>
+<script src="assets/app.js?v=202612111702"></script>
 </body>
 </html>

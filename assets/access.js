@@ -430,7 +430,7 @@
 
   // ---------------------------------------------------------------- add a person (2026-12-11)
   // A new e-mail address gets its login through the Edge Function add-person: creating a login needs the secret key,
-  // which never reaches the browser. An address that already has a login gets access through admin_add_access. Either
+  // which never reaches the browser; with the box ticked, Supabase sends its invite e-mail (the welcome e-mail). An address that already has a login gets access through admin_add_access. Either
   // way the database refuses a person who already has access to that client (checked when writing, not on this page's
   // copy of the list) and writes the access log.
   // Supabase Auth's e-mail rule (ASCII name, domain labels of letters, digits and hyphens) plus a top-level domain;
@@ -446,7 +446,7 @@
   }
   function addBusy(on) {
     AD.busy = on;
-    for (const id of ['ax-add-go', 'ax-add-cancel', 'ax-add-email', 'ax-add-org', 'ax-add-all', 'ax-add-some']) $(id).disabled = on;
+    for (const id of ['ax-add-go', 'ax-add-cancel', 'ax-add-email', 'ax-add-org', 'ax-add-all', 'ax-add-some', 'ax-add-invite']) $(id).disabled = on;
     $('ax-add-plants').querySelectorAll('input').forEach(b => { b.disabled = on; });
   }
   // the client's plants as boxes; built again only when the client changes, so ticks survive switching the option
@@ -469,6 +469,7 @@
     sel.replaceChildren(el('option', { value: '', text: 'Choose a client' }), ...A.orgs.map(o => el('option', { value: o.id, text: str(o.name) })));
     sel.value = A.orgById.has(only) ? only : A.orgs.length === 1 ? A.orgs[0].id : '';
     $('ax-add-all').checked = true;
+    $('ax-add-invite').checked = true;
     addPlants();
     addMsg('');
     addBusy(false);
@@ -488,6 +489,8 @@
     if ((e && e.status === 409) || /already has access/.test(m)) return email + ' already has access to ' + orgName(o) + '. Change it in the table.';
     if (/not allowed/.test(m)) return 'Not added: only portal administrators can add people.';
     if (/e-mail/.test(m)) return 'Supabase does not accept this e-mail address. Please check it.';
+    if (e && e.status === 429) return 'Supabase has sent too many e-mails in the last hour. Try again later, or untick the welcome e-mail and send the text yourself.';
+    if (/welcome e-mail was sent/.test(m)) return 'Not finished: ' + m.slice(0, 260) + '.';
     if (/left for/.test(m)) return 'Not added (' + m.slice(0, 200) + ').';
     if (e && e.status === 502) return 'Supabase could not create the login (' + m.slice(0, 120) + '). Please try again in a minute; if it fails again, use the admin tool.';
     return 'Not added: ' + (m.slice(0, 160) || 'refused') + '.';
@@ -523,7 +526,7 @@
         await P.rpc('admin_add_access', { p_user: u.id, p_org: o, p_scope: scope, p_plants: plants });
         res = { created: false };
       } else {
-        res = await P.fn('add-person', { email, org: o, scope, plants }) || {};
+        res = await P.fn('add-person', { email, org: o, scope, plants, invite: $('ax-add-invite').checked }) || {};
       }
     } catch (e) {
       if (e && e.status === 401) { AD.busy = false; location.replace('index.html'); return; }
@@ -538,8 +541,12 @@
     addBusy(false);
     const what = scope === 'all' ? 'all plants of ' + orgName(o) + ', including plants added later'
       : andList(names(o, new Set(picked))) + ' of ' + orgName(o) + ' only';
-    $('ax-add-res').textContent = email + ' now sees ' + what + '. '
-      + (res.created ? 'A new login was created.' : 'They already had a login.');
+    $('ax-add-res').textContent = email + ' now sees ' + what + '. ' + (res.invited
+      ? 'A new login was created and the welcome e-mail was sent.'
+      : res.created ? 'A new login was created; no e-mail was sent, so send the text below yourself.'
+        : 'They already had a login, so no welcome e-mail was sent; send the text below if they need it.');
+    $('ax-add-textwrap').hidden = !!res.invited;
+    $('ax-add-copy').hidden = !!res.invited;
     $('ax-add-text').value = welcome();
     $('ax-add-copied').textContent = '';
     $('ax-add-1').hidden = true;
@@ -547,7 +554,7 @@
     $('ax-add').setAttribute('aria-labelledby', 'ax-add-done-h');
     if (!$('ax-add').open) $('ax-add').showModal();         // closed meanwhile somehow: the welcome text is still wanted
     $('ax-add-done-h').focus();
-    msg('Added ' + email + ' to ' + orgName(o) + '.', 'ok');
+    msg('Added ' + email + ' to ' + orgName(o) + '.' + (res.invited ? ' Welcome e-mail sent.' : ''), 'ok');
   }
 
   async function addCopy() {

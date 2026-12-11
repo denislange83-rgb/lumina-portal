@@ -421,5 +421,7 @@ body.ax-pending .ax{padding-bottom:140px;}
 .ax-add h2:focus-visible{outline:1px solid var(--gold); outline-offset:4px;}
 .ax-add .row{margin-top:16px;}
 #ax-add-msg:empty{min-height:0; margin:0;}
+.ax-add-mail{margin-top:16px; padding-top:14px; border-top:1px solid var(--hair);}
+.ax-add-mail .ax-sub{display:block; margin-top:1px;}
 .ax-add-copied{margin:0;}
 @media (max-height:760px){.ax-add{margin-top:24px; max-height:calc(100vh - 48px);}}
