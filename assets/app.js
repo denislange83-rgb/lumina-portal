@@ -204,8 +204,13 @@
     const act = all.filter(r => r.state === 'act');
     const why = r => r.kind === 'pv' ? 'rating ' + r.s.rating.letter
       : ((((r.s.findings || {}).items || []).find(i => i.sev === 'alarm') || {}).title || 'needs action');
-    const cnt = {};
-    pv.forEach(r => { if (r.s && r.s.rating) cnt[r.s.rating.letter] = (cnt[r.s.rating.letter] || 0) + 1; });
+    const tally = rows => { const c = {}; rows.forEach(r => { if (r.s && r.s.rating) c[r.s.rating.letter] = (c[r.s.rating.letter] || 0) + 1; }); return c; };
+    const cnt = tally(pv), bcnt = tally(bess), bRated = Object.keys(bcnt).length > 0;
+    const scale = (c, what) => el('div', { class: 'pf-scale', role: 'img',
+      'aria-label': ['A', 'B', 'C', 'D', 'E', 'F'].map(L => (c[L] || 0) + (what ? ' ' + what : '') + ' rated ' + L).join(', ') },
+      ['A', 'B', 'C', 'D', 'E', 'F'].map(L => el('span', null,
+        el('b', { class: 'rt-' + L + (c[L] ? ' on' : ''), text: L }),
+        el('i', { text: c[L] ? String(c[L]) : '–' }))));
     const st = k => bess.filter(r => r.state === k).length;
     const blk = (k, ...kids) => el('div', null, el('div', { class: 'pf-k', text: k }), ...kids);
     $('pf-top').replaceChildren(
@@ -216,16 +221,19 @@
       blk('Need action', el('div', { class: 'pf-big' + (act.length ? ' act' : ''), text: String(act.length) }),
         el('div', { class: 'pf-s' }, act.length ? act.map(r => el('span', { class: 'ln' }, el('b', { text: r.pl.name }), ', ' + why(r)))
           : el('span', { class: 'ln', text: 'No plant rated D or worse, no battery alarm' }))),
-      blk('Solar PV ratings', el('div', { class: 'pf-scale', role: 'img',
-        'aria-label': ['A', 'B', 'C', 'D', 'E', 'F'].map(L => (cnt[L] || 0) + ' rated ' + L).join(', ') },
-        ['A', 'B', 'C', 'D', 'E', 'F'].map(L => el('span', null,
-          el('b', { class: 'rt-' + L + (cnt[L] ? ' on' : ''), text: L }),
-          el('i', { text: cnt[L] ? String(cnt[L]) : '–' })))),
+      blk('Solar PV ratings', scale(cnt, ''),
         el('div', { class: 'pf-s mute', text: 'A best, F worst: the shortfall the plant caused, in % of its P50' })),
-      blk('Battery storage', el('div', { class: 'pf-states' },
-        [['act', 'need action'], ['watch', 'to watch'], ['good', 'good']].map(([k, t]) => el('span', { class: 'pf-st ' + k + (st(k) ? '' : ' z') },
-          el('b', { text: String(st(k)) }), t))),
-        el('div', { class: 'pf-s mute', text: bess.length ? 'From each battery dashboard’s verdict' : 'No battery storage' })));
+      bRated
+        // battery client editions from 2026-12-12 carry a rating: the same strip as PV, the status counts in one line below
+        ? blk('Battery ratings', scale(bcnt, 'sites'),
+            el('div', { class: 'pf-s mute', text: 'A best, F worst: the output the battery could not deliver for technical reasons, in % of its potential' }),
+            el('div', { class: 'pf-states inline' },
+              [['act', 'need action'], ['watch', 'to watch'], ['good', 'good']].map(([k, t]) => el('span', { class: 'pf-st sm ' + k + (st(k) ? '' : ' z') },
+                el('b', { text: String(st(k)) }), t))))
+        : blk('Battery storage', el('div', { class: 'pf-states' },
+            [['act', 'need action'], ['watch', 'to watch'], ['good', 'good']].map(([k, t]) => el('span', { class: 'pf-st ' + k + (st(k) ? '' : ' z') },
+              el('b', { text: String(st(k)) }), t))),
+            el('div', { class: 'pf-s mute', text: bess.length ? 'From each battery dashboard’s verdict' : 'No battery storage' })));
   }
 
   // The issues to act on across the portfolio: alarms first, then the plants that need action, then by value lost.
