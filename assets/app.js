@@ -425,7 +425,7 @@
       el('span', { class: 'ch lv-watch' + (f.watch ? '' : ' z'), title: (f.watch || 0) + ' to watch', text: String(f.watch || 0) }));
     const note = s.headline ? [el('span', { class: 'k', text: 'Verdict' }), el('span', { text: s.headline })] : null;
     return rowShell(r, 'bess', [badge, plantCell(r, facts),
-      cell(p1(soh.pct), '', fin(soh.rate_pct_yr) ? sp1(soh.rate_pct_yr).replace(' %', ' %/yr') + (soh.provisional ? ', provisional' : '') : '', 'reported by the battery'),
+      cell(p1(soh.pct), '', fin(soh.rate_pct_yr) ? sp1(soh.rate_pct_yr).replace(' %', ' %/yr') + (soh.provisional ? ', provisional' : '') : '', soh.basis === 'measured' ? 'measured capacity' : 'reported by the battery'),
       cell(p1(s.rte_pct), '', 'round trip, including auxiliaries'),
       cell(p1(av.pct, 2), '', 'of the storage capacity', av.excluded ? 'technical ' + p1(av.technical_pct, 2) : ''),
       cell(kwhTxt(us.now_kwh), us.racks_off ? 'neg' : '', us.racks_off ? us.racks_off + ' of ' + us.racks + ' racks out of service' : fin(us.start_kwh) ? 'of ' + kwhTxt(us.start_kwh) + ' at the start' : ''),
