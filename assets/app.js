@@ -287,18 +287,21 @@
       ['issues', 'Findings', r => r.s && r.s.findings ? r.s.findings.alarm * 100 + r.s.findings.watch : null],
     ],
   };
-  // worst first: the state, then (PV) the rating's share of P50 or (battery) the alarms
+  // worst first: the state, then the rating's share (PV: of P50, battery: of its potential output), then (battery) the alarms
   function pfPriority(kind) {
+    const share = r => r.s && r.s.rating ? r.s.rating.pct : -1;
     return (a, b) => RANK[a.state] - RANK[b.state]
-      || (kind === 'pv' ? ((b.s && b.s.rating ? b.s.rating.pct : -1) - (a.s && a.s.rating ? a.s.rating.pct : -1))
-        : (((b.s || {}).findings || {}).alarm || 0) - (((a.s || {}).findings || {}).alarm || 0))
+      || share(b) - share(a)
+      || (kind === 'pv' ? 0 : (((b.s || {}).findings || {}).alarm || 0) - (((a.s || {}).findings || {}).alarm || 0))
       || a.pl.name.localeCompare(b.pl.name);
   }
 
   function pfGroup(id, rows, kind) {
     const box = $(id);
     if (!rows.length) { box.replaceChildren(); return; }
-    const cols = COLS[kind], srt = pf.sort[kind];
+    const rated = kind === 'bess' && rows.some(r => r.s && r.s.rating);
+    const cols = rated ? [['state', 'Rating', r => r.s && r.s.rating ? r.s.rating.pct : null]].concat(COLS.bess.slice(1)) : COLS[kind],
+      srt = pf.sort[kind];
     let list = rows.slice().sort(pfPriority(kind));
     if (srt) {
       const f = cols.find(c => c[0] === srt.key)[2];
@@ -417,7 +420,14 @@
   function bessRow(r) {
     const s = r.s, pl = r.pl;
     const facts = [s && s.power_kw ? nf1.format(s.power_kw / 1000) + ' MW' : '', pl.energy_mwh ? nf.format(pl.energy_mwh * 1000) + ' kWh' : '', pl.country].filter(Boolean).join(', ');
-    const badge = el('div', { class: 'pf-c pf-badge', role: 'cell' }, el('span', { class: 'pf-state ' + r.state, text: STATE_TXT[r.state] }));
+    const rt = s && s.rating, L = rt && rt.letter;
+    const badge = L
+      ? el('div', { class: 'pf-c pf-badge', role: 'cell' },
+          el('span', { class: 'pf-letter rt-' + L,
+            title: 'Rating ' + L + ': the battery could not deliver ' + nf1.format(rt.pct) + ' % of its potential output for technical reasons.'
+              + ' A up to 2 %, B up to 4 %, C up to 6 %, D up to 8 %, E up to 12 %, F above.', text: L }),
+          el('span', { class: 'pf-sub', text: nf1.format(rt.pct) + ' % of potential' }))
+      : el('div', { class: 'pf-c pf-badge', role: 'cell' }, el('span', { class: 'pf-state ' + r.state, text: STATE_TXT[r.state] }));
     if (!s) return rowShell(r, 'bess', [badge, plantCell(r, facts), noFigures(r)]);
     const soh = s.soh || {}, av = s.availability || {}, us = s.usable || {}, f = s.findings || {};
     const chips = el('div', { class: 'pf-chips', role: 'img', 'aria-label': (f.alarm || 0) + ' alarms, ' + (f.watch || 0) + ' to watch' },
