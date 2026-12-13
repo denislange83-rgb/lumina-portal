@@ -243,7 +243,8 @@
       const cost = fin(top.eur) && top.eur > 0 ? eurTxt(top.eur) + ' lost so far' : fin(top.kwh) && top.kwh > 0 ? kwhTxt(top.kwh) + ' lost so far' : 'No energy lost';
       return { t: top.title, v: [cost, moreTxt].filter(Boolean).join(', ') };
     }
-    if (r.state === 'act' && s.rating) return { t: 'Cause not found yet', v: nf1.format(s.rating.pct) + ' % of its possible output lost' };
+    // only when no check's result explains the loss (the dashboard counts every check's outcome; Denis 2026-12-13)
+    if (r.state === 'act' && s.rating) return { t: 'Loss not located by the checks yet', v: nf1.format(s.rating.pct) + ' % of its possible output lost' };
     return { t: 'Nothing to act on', v: '' };
   }
 
