@@ -185,12 +185,16 @@ td .sub{display:block; color:var(--mute); font-size:13px; margin-top:3px;}
 .rt-A{background:#00A651; color:#fff;} .rt-B{background:#8DC63F; color:#161D2A;} .rt-C{background:#FFE01B; color:#161D2A;}
 .rt-D{background:#F7A11A; color:#161D2A;} .rt-E{background:#F26522; color:#fff;} .rt-F{background:#D7262B; color:#fff;}
 .pf-letter.ind{outline:1px dashed var(--cream-2); outline-offset:3px;}
+/* the letter itself is centred, not its line box: Newsreader's line box sits about 0.09 em above the capitals, so the
+   box is trimmed to cap height and baseline, plus 0.02 em for the drawn capitals (measured: off by 0 to 0.5 px at 50 px) */
+.cap{display:block; font-style:normal; text-box:trim-both cap alphabetic; transform:translateY(.02em);}
+@supports not (text-box:trim-both cap alphabetic){ .cap{transform:translateY(.09em);} }
 .pf-letter.none{background:var(--night-3); color:var(--mute); box-shadow:none;}
 .pf-flag{display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; margin-left:7px; border-radius:50%;
   vertical-align:4px; font:600 10.5px/1 var(--body); color:var(--night); background:var(--warn); cursor:help;}
 .pf-foot{margin:0; display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
 .pf-scale-mini{display:inline-flex; gap:4px;}
-.pf-scale-mini b{width:20px; height:20px; border-radius:3px; font:500 12px/20px var(--serif); text-align:center;}
+.pf-scale-mini b{display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:3px; font:500 12px/1 var(--serif);}
 
 @media (max-width:1100px){
   /* middle widths: plant and its three figures on one line, the main issue on a second line under them */

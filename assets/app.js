@@ -192,7 +192,7 @@
     if (!pf.any) return;
     const gen = rows.map(r => r.s && r.s.generated_at).filter(Boolean).sort().pop();
     $('pf-foot').replaceChildren(
-      el('span', { class: 'pf-scale-mini', 'aria-hidden': 'true' }, ['A', 'B', 'C', 'D', 'E', 'F'].map(L => el('b', { class: 'rt-' + L, text: L }))),
+      el('span', { class: 'pf-scale-mini', 'aria-hidden': 'true' }, ['A', 'B', 'C', 'D', 'E', 'F'].map(L => el('b', { class: 'rt-' + L }, el('i', { class: 'cap', text: L })))),
       'Rating A to F: the share of its possible output a plant lost for technical reasons; A is best. Each figure is the one on '
       + 'the plant’s dashboard, for the dashboard’s own period, so the figures are not added up.' + (gen ? ' Figures read ' + day(gen) + '.' : ''));
   }
@@ -303,8 +303,8 @@
     const what = kind === 'pv' ? ' % of its P50 less than the measured weather allowed (commercial switch-offs left out).'
       : ' % of its potential output it could not deliver for technical reasons.';
     const letter = el('span', { class: 'pf-letter' + (L ? ' rt-' + L : ' none') + (rt && rt.indicative ? ' ind' : ''),
-      title: rt ? 'Rating ' + L + (rt.indicative ? ', indicative (period shorter than three months)' : '') + ': ' + nf1.format(rt.pct) + what + RATING_SCALE : 'No rating',
-      text: L || '–' });
+      title: rt ? 'Rating ' + L + (rt.indicative ? ', indicative (period shorter than three months)' : '') + ': ' + nf1.format(rt.pct) + what + RATING_SCALE : 'No rating' },
+      el('i', { class: 'cap', text: L || '–' }));
     const plant = el('td', { class: 'pf-name' }, el('span', { class: 'n', text: pl.name }), el('span', { class: 'pf-sub', text: facts }),
       old != null && old > STALE_DAYS ? el('span', { class: 'pf-sub stale', text: 'data ' + old + ' days old' }) : null,
       s ? el('span', { class: 'pf-st2 ' + r.state }, el('i', { 'aria-hidden': 'true' }), ST_TXT[r.state]) : null);
