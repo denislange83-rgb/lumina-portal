@@ -129,26 +129,27 @@
     if (pubs.status === 'rejected') { $('sec-reports').hidden = false; fail(pubs.reason, 'reports'); } else renderReports();
   }
 
-  // ---------------------------------------------------------------- portfolio (2026-12-08)
-  // The rating letters carry the dashboards' energy-label colours (portal.css .rt-A to .rt-F; the page rules allow no inline styles).
-  // One line per plant, Solar PV and battery storage apart, worst first, and above them the issues to act on across
-  // the portfolio. It is also the plant list: every plant has its row, with or without figures, the dashboard opens
-  // from the row and the latest report downloads from it. Every figure is the plant's dashboard's own (tools/plant_summary.mjs reads it from the dashboard
-  // when it is published), so the overview and the dashboard never disagree. Text goes in as text.
+  // ---------------------------------------------------------------- portfolio (2026-12-13, the table Denis chose)
+  // One sentence for the portfolio, then Solar PV and battery storage each as a table: per plant the rating, the status,
+  // the same three figures (so plants of one kind compare; a click on a figure's heading sorts by it), the main issue
+  // and the way into the dashboard. It is also the plant list: every plant has its row, with or without figures, and
+  // the latest report downloads from it. Every figure is the plant's dashboard's own (tools/plant_summary.mjs reads it
+  // from the dashboard when it is published). The rating letters carry the dashboards' energy-label colours
+  // (portal.css .rt-A to .rt-F; the page rules allow no inline styles). Text goes in as text.
   const LEVELS = [['plant', 'Plant', 'whole plant'], ['inv', 'Inverter', 'inverters'], ['str', 'String', 'strings'], ['data', 'Data', 'monitoring and data']];
   const SEV = { alarm: 0, watch: 1, info: 2 };
   const RANK = { act: 0, watch: 1, good: 2, none: 3 };
-  const STATE_TXT = { act: 'Action', watch: 'Watch', good: 'Good', none: '–' };
+  const ST_TXT = { act: 'Needs action', watch: 'Keep an eye on', good: 'Fine', none: 'No figures yet' };
   const STALE_DAYS = 35;
-  const pf = { sort: { pv: null, bess: null }, all: false, any: false };
+  const pf = { sort: { pv: null, bess: null }, any: false };
   const fin = v => typeof v === 'number' && isFinite(v);
   const minus = v => (v < 0 ? '−' : '');
   const p1 = (v, d) => fin(v) ? minus(v) + Math.abs(v).toFixed(d == null ? 1 : d) + ' %' : '—';
   const sp1 = v => fin(v) ? (v > 0 ? '+' : '') + p1(v) : '—';
   const kwhTxt = v => fin(v) ? minus(v) + nf.format(Math.abs(Math.round(v))) + ' kWh' : '—';
   const eurTxt = v => fin(v) ? minus(v) + '€ ' + nf.format(Math.abs(Math.round(v))) : '—';
-  const cls = v => !fin(v) || Math.abs(v) < 0.05 ? '' : v < 0 ? 'neg' : 'pos';
   const daysOld = d => { const t = Date.parse(d + 'T00:00:00Z'); return isNaN(t) ? null : Math.floor((Date.now() - t) / 864e5); };
+  const RATING_SCALE = ' A up to 2 %, B up to 4 %, C up to 6 %, D up to 8 %, E up to 12 %, F above.';
 
   function pfRows() {
     return state.plants.map(pl => {
@@ -161,8 +162,8 @@
       return r;
     });
   }
-  // Action: PV rated D or worse (the plant itself lost more than 6 % of its P50), battery status bad. Watch: PV rated C
-  // or an alarm still present, battery status warn.
+  // Needs action: PV rated D or worse (the plant itself lost more than 6 % of its P50), battery status bad.
+  // Keep an eye on: PV rated C or an alarm still present, battery status warn.
   function pfState(r) {
     const s = r.s;
     if (!s) return 'none';
@@ -172,7 +173,6 @@
     const alarm = ((s.findings || {}).items || []).some(i => i.sev === 'alarm');
     return s.rating.letter === 'C' || alarm ? 'watch' : 'good';
   }
-  const presentN = s => { const p = (s.findings || {}).present; return p ? LEVELS.reduce((a, l) => a + (p[l[0]] || 0), 0) : null; };
 
   function pfClear() {
     ['pf-top', 'pf-focus', 'pf-pv', 'pf-bess'].forEach(id => $(id).replaceChildren());
@@ -183,271 +183,162 @@
     pf.any = rows.some(r => r.s);
     $('pf-msg').replaceChildren(...(rows.length ? [] : [el('p', { class: 'empty', text: 'No plants yet.' })]));
     // without any figures (none published yet, or a project before the portfolio column) it is the plain plant list
-    ['pf-top', 'pf-focus', 'pf-foot'].forEach(id => { $(id).hidden = !pf.any; });
+    ['pf-top', 'pf-foot'].forEach(id => { $(id).hidden = !pf.any; });
+    $('pf-focus').hidden = true; $('pf-focus').replaceChildren();
     const pv = rows.filter(r => r.kind === 'pv'), bess = rows.filter(r => r.kind === 'bess');
-    if (pf.any) { pfTop(pv, bess); pfFocus(rows); }
+    if (pf.any) pfHead(rows);
     pfGroup('pf-pv', pv, 'pv');
     pfGroup('pf-bess', bess, 'bess');
     if (!pf.any) return;
     const gen = rows.map(r => r.s && r.s.generated_at).filter(Boolean).sort().pop();
-    $('pf-foot').textContent = 'Each figure is the one on the plant’s dashboard, for the dashboard’s own period, '
-      + 'with commercial switch-offs left out (prices of 0 €/MWh or less, or the BRP or marketer). Periods differ between plants, '
-      + 'so the figures are not added up. What needs attention: the solar issues still present at the end of each period and the '
-      + 'battery alarms and watch items; alarms first, then the plants that need action, then the value lost.'
-      + (gen ? ' Figures read ' + day(gen) + '.' : '');
+    $('pf-foot').replaceChildren(
+      el('span', { class: 'pf-scale-mini', 'aria-hidden': 'true' }, ['A', 'B', 'C', 'D', 'E', 'F'].map(L => el('b', { class: 'rt-' + L, text: L }))),
+      'Rating A to F: the share of its possible output a plant lost for technical reasons; A is best. Each figure is the one on '
+      + 'the plant’s dashboard, for the dashboard’s own period, so the figures are not added up.' + (gen ? ' Figures read ' + day(gen) + '.' : ''));
   }
 
-  function pfTop(pv, bess) {
-    const all = pv.concat(bess);
-    const mwp = pv.reduce((a, r) => a + (Number(r.pl.capacity_mwp) || 0), 0);
-    const kwh = bess.reduce((a, r) => a + (Number(r.pl.energy_mwh) || 0) * 1000, 0);
-    const act = all.filter(r => r.state === 'act');
-    const why = r => r.kind === 'pv' ? 'rating ' + r.s.rating.letter
-      : ((((r.s.findings || {}).items || []).find(i => i.sev === 'alarm') || {}).title || 'needs action');
-    const tally = rows => { const c = {}; rows.forEach(r => { if (r.s && r.s.rating) c[r.s.rating.letter] = (c[r.s.rating.letter] || 0) + 1; }); return c; };
-    const cnt = tally(pv), bcnt = tally(bess), bRated = Object.keys(bcnt).length > 0;
-    const scale = (c, what) => el('div', { class: 'pf-scale', role: 'img',
-      'aria-label': ['A', 'B', 'C', 'D', 'E', 'F'].map(L => (c[L] || 0) + (what ? ' ' + what : '') + ' rated ' + L).join(', ') },
-      ['A', 'B', 'C', 'D', 'E', 'F'].map(L => el('span', null,
-        el('b', { class: 'rt-' + L + (c[L] ? ' on' : ''), text: L }),
-        el('i', { text: c[L] ? String(c[L]) : '–' }))));
-    const st = k => bess.filter(r => r.state === k).length;
-    const blk = (k, ...kids) => el('div', null, el('div', { class: 'pf-k', text: k }), ...kids);
-    $('pf-top').replaceChildren(
-      blk('Plants', el('div', { class: 'pf-big', text: String(all.length) }),
-        el('div', { class: 'pf-s' }, [pv.length ? nf1.format(mwp) + ' MWp solar PV' + (pv.length > 1 ? ', ' + pv.length + ' plants' : '') : '',
-          bess.length ? nf.format(kwh) + ' kWh battery storage' + (bess.length > 1 ? ', ' + bess.length + ' sites' : '') : '']
-          .filter(Boolean).map(t => el('span', { class: 'ln', text: t })))),
-      blk('Need action', el('div', { class: 'pf-big' + (act.length ? ' act' : ''), text: String(act.length) }),
-        el('div', { class: 'pf-s' }, act.length ? act.map(r => el('span', { class: 'ln' }, el('b', { text: r.pl.name }), ', ' + why(r)))
-          : el('span', { class: 'ln', text: 'No plant rated D or worse, no battery alarm' }))),
-      blk('Solar PV ratings', scale(cnt, ''),
-        el('div', { class: 'pf-s mute', text: 'A best, F worst: the shortfall the plant caused, in % of its P50' })),
-      bRated
-        // battery client editions from 2026-12-12 carry a rating: the same strip as PV, the status counts in one line below
-        ? blk('Battery ratings', scale(bcnt, 'sites'),
-            el('div', { class: 'pf-s mute', text: 'A best, F worst: the output the battery could not deliver for technical reasons, in % of its potential' }),
-            el('div', { class: 'pf-states inline' },
-              [['act', 'need action'], ['watch', 'to watch'], ['good', 'good']].map(([k, t]) => el('span', { class: 'pf-st sm ' + k + (st(k) ? '' : ' z') },
-                el('b', { text: String(st(k)) }), t))))
-        : blk('Battery storage', el('div', { class: 'pf-states' },
-            [['act', 'need action'], ['watch', 'to watch'], ['good', 'good']].map(([k, t]) => el('span', { class: 'pf-st ' + k + (st(k) ? '' : ' z') },
-              el('b', { text: String(st(k)) }), t))),
-            el('div', { class: 'pf-s mute', text: bess.length ? 'From each battery dashboard’s verdict' : 'No battery storage' })));
+  // the answer first: how many plants need action, how many to keep an eye on
+  function pfHead(rows) {
+    const n = k => rows.filter(r => r.state === k).length;
+    const fig = rows.filter(r => r.s).length, all = rows.length;
+    const word = (k, one, many) => k === 1 ? one : many;
+    const head = n('act') ? n('act') + ' of ' + all + ' ' + word(all, 'plant', 'plants') + ' ' + word(n('act'), 'needs', 'need') + ' action.'
+      : n('watch') ? 'No plant needs action.' : 'All ' + fig + ' ' + word(fig, 'plant is', 'plants are') + ' performing as expected.';
+    const sub = [n('watch') && n('act') ? n('watch') + ' to keep an eye on' : n('watch') ? n('watch') + ' to keep an eye on' : '',
+      n('good') && (n('act') || n('watch')) ? n('good') + ' fine' : '', n('none') ? n('none') + ' without figures yet' : ''].filter(Boolean).join(', ');
+    $('pf-top').replaceChildren(el('p', { class: 'pf-hl', text: head }),
+      sub ? el('p', { class: 'pf-hs', text: sub.charAt(0).toUpperCase() + sub.slice(1) + '.' }) : null);
   }
 
-  // The issues to act on across the portfolio: alarms first, then the plants that need action, then by value lost.
-  function pfFocus(rows) {
-    const items = [];
-    rows.forEach(r => { if (r.s && r.s.findings) (r.s.findings.items || []).forEach(i => items.push({ r, i })); });
-    const box = $('pf-focus');
-    if (!items.length) { box.replaceChildren(); return; }
-    const num = v => (fin(v) ? v : -1);
-    items.sort((a, b) => (SEV[a.i.sev] ?? 3) - (SEV[b.i.sev] ?? 3) || RANK[a.r.state] - RANK[b.r.state]
-      || num(b.i.eur) - num(a.i.eur) || num(b.i.kwh) - num(a.i.kwh));
-    const SHOW = 6, shown = pf.all ? items : items.slice(0, SHOW);
-    const head = el('div', { class: 'pf-gh' }, el('h3', { text: 'What needs attention' }),
-      el('span', { class: 'pf-gm', text: items.length + (items.length === 1 ? ' issue' : ' issues, most urgent first') }));
-    const list = el('div', { class: 'pf-focus', role: 'list' }, shown.map(({ r, i }) => {
-      const lvl = r.kind === 'bess' ? 'Battery' : (LEVELS.find(l => l[0] === i.level) || [, 'Plant'])[1];
-      // a short second line: where and since; the likely cause only when the title does not already say it
-      const words = t => (String(t).toLowerCase().match(/[a-z]{5,}/g) || []);
-      const said = i.cause && words(i.cause).some(w => words(i.title).indexOf(w) >= 0);
-      const sub = r.kind === 'bess' ? ''
-        : [[i.where && i.where !== 'Plant' ? i.where : '', i.since ? 'since ' + i.since : ''].filter(Boolean).join(', '),
-          i.cause && !said ? 'likely cause: ' + i.cause.charAt(0).toLowerCase() + i.cause.slice(1) : ''].filter(Boolean).join(', ');
-      const go = r.dash ? () => openView(r.dash) : null;
-      return el('div', { class: 'pf-fi' + (go ? ' go' : ''), role: 'listitem' },
-        el('span', { class: 'pf-dot ' + (i.sev || 'info'), title: i.sev === 'alarm' ? 'Alarm' : i.sev === 'watch' ? 'To watch' : 'Information' }),
-        el('div', { class: 'pf-fw' }, el('span', { class: 'pf-pl', text: r.pl.name }), el('span', { class: 'pf-lv', text: lvl })),
-        el('div', { class: 'pf-ft' }, el('span', { class: 't', text: i.title }), sub && el('span', { class: 'sub', text: sub })),
-        el('div', { class: 'pf-fv' },
-          fin(i.eur) ? el('span', { class: 'v', text: eurTxt(i.eur) }) : null,
-          fin(i.kwh) ? el('span', { class: fin(i.eur) ? 'sub' : 'v', text: (r.kind === 'bess' ? 'about ' : '') + kwhTxt(i.kwh) }) : null,
-          r.kind === 'bess' && fin(i.kwh) && i.kwh_what ? el('span', { class: 'sub', text: 'storage ' + i.kwh_what }) : null,
-          !fin(i.eur) && !fin(i.kwh) ? el('span', { class: 'sub', text: r.kind === 'bess' ? (i.kwh_note || 'not quantified') : 'no energy lost' }) : null),
-        el('div', { class: 'pf-who', text: i.who || '' }),
-        go ? el('button', { class: 'linkbtn pf-open', type: 'button', text: 'Open', 'aria-label': 'Open the dashboard of ' + r.pl.name, onclick: go }) : el('span'));
-    }));
-    const more = items.length > SHOW ? el('button', { class: 'linkbtn pf-more', type: 'button',
-      text: pf.all ? 'Show the first ' + SHOW : 'Show all ' + items.length, onclick: () => { pf.all = !pf.all; pfFocus(rows); } }) : null;
-    box.replaceChildren(head, list, more || '');
-  }
-
-  // ---------- one group (Solar PV or battery storage): a header row that sorts, one row per plant
-  const COLS = {
+  // the three figures per kind, as on each dashboard
+  const KPIS = {
     pv: [
-      ['state', 'Rating', r => r.s && r.s.rating ? r.s.rating.pct : null],
-      ['name', 'Plant', r => r.pl.name],
-      ['energy', 'Energy vs plan', r => r.s && r.s.energy ? r.s.energy.vs_plan_pct : null],
-      ['pr', 'Performance ratio', r => r.s && r.s.pr && fin(r.s.pr.pct) && fin(r.s.pr.plan_pct) ? r.s.pr.pct - r.s.pr.plan_pct : null],
-      ['avail', 'Availability', r => r.s && r.s.availability ? r.s.availability.technical_pct : null],
-      ['issues', 'Present issues', r => r.s ? presentN(r.s) : null],
-      ['lost', 'Lost in the period', r => r.s && r.s.findings ? r.s.findings.eur : null],
+      { key: 'energy', label: 'Energy vs plan', v: s => (s.energy || {}).vs_plan_pct, txt: sp1, ref: () => '', need: 'energy' },
+      { key: 'pr', label: 'Performance ratio', v: s => (s.pr || {}).pct, txt: p1, need: 'pr',
+        ref: s => fin((s.pr || {}).plan_pct) ? 'plan ' + p1(s.pr.plan_pct) : 'no plan value',
+        flag: s => s.confidence && s.confidence.level !== 'high'
+          ? el('span', { class: 'pf-flag', title: 'Uncertain: ' + (s.confidence.reasons || []).join('; ') + '. This figure depends on the irradiance sensors.', text: '!' }) : null },
+      { key: 'avail', label: 'Availability', v: s => (s.availability || {}).technical_pct, txt: p1, ref: () => 'technical', need: 'availability' },
     ],
     bess: [
-      ['state', 'Status', r => -RANK[r.state]],
-      ['name', 'Site', r => r.pl.name],
-      ['soh', 'State of health', r => r.s && r.s.soh ? r.s.soh.pct : null],
-      ['rte', 'Efficiency', r => r.s ? r.s.rte_pct : null],
-      ['avail', 'Availability', r => r.s && r.s.availability ? r.s.availability.pct : null],
-      ['usable', 'Usable now', r => r.s && r.s.usable && r.s.usable.now_kwh && r.s.usable.start_kwh ? r.s.usable.now_kwh / r.s.usable.start_kwh : null],
-      ['issues', 'Findings', r => r.s && r.s.findings ? r.s.findings.alarm * 100 + r.s.findings.watch : null],
+      { key: 'soh', label: 'State of health', v: s => (s.soh || {}).pct, txt: p1, need: 'soh',
+        ref: s => (s.soh || {}).basis === 'measured' ? 'measured' : 'reported' },   // 'reported': the battery's own figure (older dashboards)
+      { key: 'rte', label: 'Round trip', v: s => s.rte_pct, txt: p1, ref: () => 'with auxiliaries', need: 'rte_pct' },
+      { key: 'avail', label: 'Availability', v: s => (s.availability || {}).pct, txt: p1, need: 'availability',
+        ref: s => (s.availability || {}).excluded ? 'after exclusions' : 'technical' },
     ],
   };
-  // worst first: the state, then the rating's share (PV: of P50, battery: of its potential output), then (battery) the alarms
-  function pfPriority(kind) {
+
+  // the main issue of a plant: its largest present issue, and what it costs
+  function mainIssue(r) {
+    const s = r.s, f = s.findings || {};
+    if (r.kind === 'pv' && ((s.missing || []).indexOf('findings') >= 0 || !s.findings)) return { t: 'Findings come with the next dashboard update.' };
+    const items = (f.items || []).filter(i => i && i.title);
+    const sorted = r.kind === 'pv'
+      ? items.slice().sort((a, b) => (a.level === 'data') - (b.level === 'data') || (b.eur || 0) - (a.eur || 0))
+      : items.slice().sort((a, b) => (SEV[a.sev] ?? 3) - (SEV[b.sev] ?? 3) || (b.eur || 0) - (a.eur || 0));
+    const top = sorted[0];
+    const more = Math.max(0, items.length - 1), moreTxt = more ? more + ' more issue' + (more === 1 ? '' : 's') : '';
+    if (top) {
+      const cost = fin(top.eur) && top.eur > 0 ? eurTxt(top.eur) + ' lost so far' : fin(top.kwh) && top.kwh > 0 ? kwhTxt(top.kwh) + ' lost so far' : 'No energy lost';
+      return { t: top.title, v: [cost, moreTxt].filter(Boolean).join(', ') };
+    }
+    if (r.state === 'act' && s.rating) return { t: 'Cause not found yet', v: nf1.format(s.rating.pct) + ' % of its possible output lost' };
+    return { t: 'Nothing to act on', v: '' };
+  }
+
+  // worst first: the state, then the rating's share (PV: of P50, battery: of its potential output)
+  function pfPriority() {
     const share = r => r.s && r.s.rating ? r.s.rating.pct : -1;
-    return (a, b) => RANK[a.state] - RANK[b.state]
-      || share(b) - share(a)
-      || (kind === 'pv' ? 0 : (((b.s || {}).findings || {}).alarm || 0) - (((a.s || {}).findings || {}).alarm || 0))
-      || a.pl.name.localeCompare(b.pl.name);
+    return (a, b) => RANK[a.state] - RANK[b.state] || share(b) - share(a) || a.pl.name.localeCompare(b.pl.name);
   }
 
   function pfGroup(id, rows, kind) {
     const box = $(id);
     if (!rows.length) { box.replaceChildren(); return; }
-    const rated = kind === 'bess' && rows.some(r => r.s && r.s.rating);
-    const cols = rated ? [['state', 'Rating', r => r.s && r.s.rating ? r.s.rating.pct : null]].concat(COLS.bess.slice(1)) : COLS[kind],
-      srt = pf.sort[kind];
-    let list = rows.slice().sort(pfPriority(kind));
-    if (srt) {
-      const f = cols.find(c => c[0] === srt.key)[2];
-      list.sort((a, b) => {
-        const x = f(a), y = f(b);
-        if (x == null || y == null) return (x == null) - (y == null);
-        return (typeof x === 'string' ? x.localeCompare(y) : x - y) * srt.dir;
-      });
-    }
+    const K = KPIS[kind], srt = pf.sort[kind];
+    const sortVal = (r, key) => !r.s ? null : key === 'rating' ? (r.s.rating ? r.s.rating.pct : null) : (v => fin(v) ? v : null)(K.find(k => k.key === key).v(r.s));
+    let list = rows.slice().sort(pfPriority());
+    if (srt) list.sort((a, b) => { const x = sortVal(a, srt.key), y = sortVal(b, srt.key);
+      if (x == null || y == null) return (x == null) - (y == null); return (x - y) * srt.dir; });
     const mwp = rows.reduce((a, r) => a + (Number(r.pl.capacity_mwp) || 0), 0);
     const kw = rows.reduce((a, r) => a + ((r.s && r.s.power_kw) || 0), 0);
     const kwh = rows.reduce((a, r) => a + (Number(r.pl.energy_mwh) || 0) * 1000, 0);
     const meta = kind === 'pv' ? rows.length + (rows.length === 1 ? ' plant, ' : ' plants, ') + nf1.format(mwp) + ' MWp'
       : rows.length + (rows.length === 1 ? ' site, ' : ' sites, ') + (kw ? nf1.format(kw / 1000) + ' MW, ' : '') + nf.format(kwh) + ' kWh';
-    const legend = kind === 'pv' ? el('span', { class: 'pf-legend' }, 'Present issues by level:', LEVELS.map(l => el('span', { class: 'lg lv-' + l[0], text: l[2] })))
-      : el('span', { class: 'pf-legend' }, 'Findings:', el('span', { class: 'lg lv-alarm', text: 'alarm' }), el('span', { class: 'lg lv-watch', text: 'to watch' }));
-    const head = el('div', { class: 'pf-gh' }, el('h3', { text: kind === 'pv' ? 'Solar PV' : 'Battery storage' }), el('span', { class: 'pf-gm', text: meta }), legend);
-    const hdr = el('div', { class: 'pf-row pf-hdr ' + kind, role: 'row' }, cols.map(([key, label]) => {
+    const title = kind === 'pv' ? 'Solar PV' : 'Battery storage';
+    const sortBtn = (key, label) => {
       const on = srt && srt.key === key;
-      return el('button', { type: 'button', class: 'pf-sort' + (on ? ' on' : ''), role: 'columnheader',
-        'aria-sort': on ? (srt.dir > 0 ? 'ascending' : 'descending') : 'none', title: 'Sort by ' + label.toLowerCase(),
+      return el('button', { type: 'button', class: 'pf-sort' + (on ? ' on' : ''), title: 'Sort by ' + label.toLowerCase(),
         onclick: () => {
           const cur = pf.sort[kind];
-          // the first click puts the worst first (status, issues and losses: highest first; the rest: lowest first);
-          // again reverses; a third click returns to the priority order
-          const first = key === 'state' || key === 'issues' || key === 'lost' ? -1 : 1;
+          // the first click puts the worst first (rating: highest share first; figures: lowest first); again reverses;
+          // a third click returns to the priority order
+          const first = key === 'rating' ? -1 : 1;
           pf.sort[kind] = !cur || cur.key !== key ? { key, dir: first } : cur.dir === first ? { key, dir: -first } : null;
           pfGroup(id, rows, kind);
+          const b = $(id).querySelector('th[data-key="' + key + '"] button'); if (b) b.focus();
         } }, label, el('i', { class: 'ar', 'aria-hidden': 'true', text: on ? (srt.dir > 0 ? '↑' : '↓') : '' }));
-    }), el('span'));
+    };
+    const th = (key, label, num) => el('th', { scope: 'col', class: num ? 'num' : null, 'data-key': key,
+      'aria-sort': srt && srt.key === key ? (srt.dir > 0 ? 'ascending' : 'descending') : (key ? 'none' : null) },
+      key ? sortBtn(key, label) : label);
     const figs = rows.some(r => r.s);
-    box.replaceChildren(figs ? head : el('div', { class: 'pf-gh' }, el('h3', { text: kind === 'pv' ? 'Solar PV' : 'Battery storage' }), el('span', { class: 'pf-gm', text: meta })),
-      el('div', { class: 'pf-table', role: 'table', 'aria-label': kind === 'pv' ? 'Solar PV plants' : 'Battery storage sites' },
-        figs ? hdr : null, list.map(r => kind === 'pv' ? pvRow(r) : bessRow(r))));
+    const head = figs ? el('thead', null, el('tr', null, th('rating', 'Rating'), th(null, kind === 'pv' ? 'Plant' : 'Site'),
+      K.map(k => th(k.key, k.label, true)), th(null, 'Main issue'), th(null, ''))) : null;
+    box.replaceChildren(el('div', { class: 'pf-gh' }, el('h3', { text: title }), el('span', { class: 'pf-gm', text: meta })),
+      el('table', { class: 'pf-tab ' + kind, 'aria-label': kind === 'pv' ? 'Solar PV plants' : 'Battery storage sites' },
+        el('colgroup', null, el('col', { class: 'c-rt' }), el('col', { class: 'c-pl' }), K.map(() => el('col', { class: 'c-k' })), el('col'), el('col', { class: 'c-go' })),
+        head, el('tbody', null, list.map(r => pfRow(r, kind)))));
   }
 
-  function rowShell(r, kind, cells, note) {
+  function pfRow(r, kind) {
+    const s = r.s, pl = r.pl, K = KPIS[kind];
     const go = r.dash ? () => openView(r.dash) : null;
-    // each figure carries its column name, shown above it where the header row is hidden (narrow screens)
-    if (cells.length === COLS[kind].length) cells.forEach((c, i) => { if (i >= 2) c.setAttribute('data-label', COLS[kind][i][1]); });
-    // what the plant list had: the findings still open in the list below and the latest report
-    const rep = state.pubs.filter(p => p.plant_id === r.pl.id && p.kind === 'report').sort(latest)[0];
-    const nOpen = state.findings.filter(f => f.plant_id === r.pl.id && (f.status === 'open' || f.status === 'in_progress')).length;
-    const extra = nOpen ? el('span', { class: 'pf-fl', text: nOpen + (nOpen === 1 ? ' finding' : ' findings') + ' open or in progress in the list below' }) : null;
-    const acts = rep ? el('span', { class: 'pf-acts' }, el('button', { class: 'btn ghost small', type: 'button', text: 'Latest report',
-      title: [rep.title, period(rep)].filter(Boolean).join(', '), onclick: ev => { ev.stopPropagation(); download(rep, ev.currentTarget); } })) : null;
-    const kids = [].concat(note || [], extra || [], acts || []);
-    const row = el('div', { class: 'pf-row ' + kind + (go ? ' go' : '') + (r.state === 'act' ? ' act' : ''), role: 'row',
-      tabindex: go ? '0' : null, 'aria-label': go ? 'Open the dashboard of ' + r.pl.name : null },
-      cells, el('span', { class: 'pf-chev', 'aria-hidden': 'true', text: go ? '›' : '' }),
-      kids.length ? el('div', { class: 'pf-note' }, kids) : null);
+    const facts = (kind === 'pv'
+      ? [pl.capacity_mwp ? nf1.format(pl.capacity_mwp) + ' MWp' : '', pl.energy_mwh ? nf.format(pl.energy_mwh * 1000) + ' kWh storage' : '', pl.country]
+      : [s && s.power_kw ? nf1.format(s.power_kw / 1000) + ' MW' : '', pl.energy_mwh ? nf.format(pl.energy_mwh * 1000) + ' kWh' : '', pl.country]).filter(Boolean).join(', ');
+    const per = s && s.period, old = per && per.data_to ? daysOld(per.data_to) : null;
+    const rt = s && s.rating, L = rt && rt.letter;
+    const what = kind === 'pv' ? ' % of its P50 less than the measured weather allowed (commercial switch-offs left out).'
+      : ' % of its potential output it could not deliver for technical reasons.';
+    const letter = el('span', { class: 'pf-letter' + (L ? ' rt-' + L : ' none') + (rt && rt.indicative ? ' ind' : ''),
+      title: rt ? 'Rating ' + L + (rt.indicative ? ', indicative (period shorter than three months)' : '') + ': ' + nf1.format(rt.pct) + what + RATING_SCALE : 'No rating',
+      text: L || '–' });
+    const plant = el('td', { class: 'pf-name' }, el('span', { class: 'n', text: pl.name }), el('span', { class: 'pf-sub', text: facts }),
+      old != null && old > STALE_DAYS ? el('span', { class: 'pf-sub stale', text: 'data ' + old + ' days old' }) : null,
+      s ? el('span', { class: 'pf-st2 ' + r.state }, el('i', { 'aria-hidden': 'true' }), ST_TXT[r.state]) : null);
+    // what the plant list had: the latest report and the findings still open in the list below
+    const rep = state.pubs.filter(p => p.plant_id === pl.id && p.kind === 'report').sort(latest)[0];
+    const nOpen = state.findings.filter(f => f.plant_id === pl.id && (f.status === 'open' || f.status === 'in_progress')).length;
+    const goCell = el('td', { class: 'pf-go' }, go ? el('span', { class: 'pf-open', text: 'Open' }) : null,
+      rep ? el('button', { class: 'linkbtn pf-rep', type: 'button', text: 'Latest report', title: [rep.title, period(rep)].filter(Boolean).join(', '),
+        onclick: ev => { ev.stopPropagation(); download(rep, ev.currentTarget); } }) : null);
+    let mid;
+    if (!s) {
+      const d = r.dash;
+      mid = [el('td', { class: 'pf-none', colspan: String(K.length + 1) }, d
+        ? ['Dashboard ', el('b', { text: period(d) || day(d.published_at) }), ', published ' + day(d.published_at)
+          + (pf.any ? '. Its figures come with the next dashboard update.' : '')]
+        : 'No dashboard published yet.')];
+    } else {
+      const lacks = k => (s.missing || []).indexOf(k) >= 0 || s[k] == null;
+      const iss = mainIssue(r);
+      mid = K.map(k => {
+        const v = k.v(s), miss = lacks(k.need) || !fin(v);
+        return el('td', { class: 'num', 'data-label': k.label },
+          el('span', { class: 'pf-kv' }, miss ? '—' : k.txt(v), k.flag && !miss ? k.flag(s) : null),
+          el('span', { class: 'pf-kr', text: miss ? 'not in this dashboard version' : k.ref(s) }));
+      }).concat(el('td', { class: 'pf-iss' }, el('span', { class: 'pf-it', text: iss.t }), iss.v ? el('span', { class: 'pf-sub', text: iss.v }) : null,
+        nOpen ? el('span', { class: 'pf-sub', text: nOpen + (nOpen === 1 ? ' finding' : ' findings') + ' open or in progress in the list below' }) : null));
+    }
+    const row = el('tr', { class: 'pf-row ' + kind + (go ? ' go' : ''), tabindex: go ? '0' : null, 'aria-label': go ? 'Open the dashboard of ' + pl.name : null },
+      el('td', { class: 'pf-badge' }, letter), plant, mid, goCell);
     if (go) {
       row.addEventListener('click', e => { if (!e.target.closest('button')) go(); });
       row.addEventListener('keydown', e => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(); } });
     }
     return row;
-  }
-  const cell = (main, cl, ...subs) => el('div', { class: 'pf-c', role: 'cell' }, el('span', { class: 'pf-v ' + (cl || '') }, main), ...subs.filter(Boolean).map(x => typeof x === 'string' ? el('span', { class: 'pf-sub', text: x }) : x));
-  function plantCell(r, facts) {
-    const s = r.s, per = s && s.period;
-    const old = per && per.data_to ? daysOld(per.data_to) : null;
-    return el('div', { class: 'pf-c pf-name', role: 'cell' }, el('span', { class: 'n', text: r.pl.name }),
-      el('span', { class: 'pf-sub', text: facts }),
-      per && per.from ? el('span', { class: 'pf-sub' }, per.from + ' to ' + (per.data_to || per.to),
-        old != null && old > STALE_DAYS ? el('span', { class: 'stale', text: ', data ' + old + ' days old' }) : '') : null);
-  }
-
-  // a plant without portfolio figures: its dashboard and when it was published, as the plant list had it
-  function noFigures(r) {
-    const d = r.dash;
-    return el('div', { class: 'pf-c pf-span', role: 'cell' }, d
-      ? ['Dashboard ', el('b', { text: period(d) || day(d.published_at) }), ', published ' + day(d.published_at)
-        + (pf.any ? '. Its portfolio figures come with the next dashboard update.' : '')]
-      : 'No dashboard published yet.');
-  }
-
-  function pvRow(r) {
-    const s = r.s, pl = r.pl;
-    const facts = [pl.capacity_mwp ? nf1.format(pl.capacity_mwp) + ' MWp' : '', pl.energy_mwh ? nf.format(pl.energy_mwh * 1000) + ' kWh storage' : '',
-      pl.country].filter(Boolean).join(', ');
-    if (!s) return rowShell(r, 'pv', [el('div', { class: 'pf-c pf-badge', role: 'cell' }, el('span', { class: 'pf-letter none', title: 'No figures', text: '–' })),
-      plantCell(r, facts), noFigures(r)]);
-    const rt = s.rating, L = rt && rt.letter;
-    const badge = el('div', { class: 'pf-c pf-badge', role: 'cell' },
-      el('span', { class: 'pf-letter' + (L ? ' rt-' + L : ' none') + (rt && rt.indicative ? ' ind' : ''),
-        title: rt ? 'Rating ' + L + (rt.indicative ? ', indicative (period shorter than three months)' : '') + ': the plant produced ' + nf1.format(rt.pct)
-          + ' % of its P50 less than the measured weather allowed (commercial switch-offs left out). A up to 2 %, B up to 4 %, C up to 6 %, D up to 8 %, E up to 12 %, F above.' : 'No rating',
-        text: L || '–' }),
-      el('span', { class: 'pf-sub', text: rt ? nf1.format(rt.pct) + ' % of P50' : '' }));
-    const en = s.energy || {}, pr = s.pr || {}, av = s.availability || {}, f = s.findings || {}, wf = s.waterfall || {};
-    const lacks = k => (s.missing || []).indexOf(k) >= 0 || !s[k];      // a dashboard built before that figure existed
-    const OLD = 'not in this dashboard version';
-    const conf = s.confidence && s.confidence.level !== 'high'
-      ? el('span', { class: 'pf-flag', title: 'Uncertain: ' + (s.confidence.reasons || []).join('; ') + '. This figure depends on the irradiance sensors.', text: '!' }) : null;
-    const prD = fin(pr.pct) && fin(pr.plan_pct) ? pr.pct - pr.plan_pct : null;
-    const chips = el('div', { class: 'pf-chips', role: 'img', 'aria-label': LEVELS.map(l => ((f.present || {})[l[0]] || 0) + ' ' + l[2]).join(', ') },
-      LEVELS.map(l => { const n = (f.present || {})[l[0]] || 0;
-        return el('span', { class: 'ch lv-' + l[0] + (n ? '' : ' z'), title: n + ' present issue' + (n === 1 ? '' : 's') + ', ' + l[2], text: String(n) }); }));
-    const notLoc = fin(wf.not_located_kwh) && wf.not_located_kwh < 0 ? wf.not_located_kwh : null;
-    const top = (f.items || []).filter(i => i.level !== 'data').sort((a, b) => (b.eur || 0) - (a.eur || 0))[0]
-      || (f.items || [])[0];
-    const note = lacks('findings') ? [el('span', { class: 'k', text: 'Present issues' }), el('span', { text: 'The Findings figures come with the next dashboard update.' })]
-      : top ? [el('span', { class: 'k', text: 'Largest present issue' }), el('span', { text: top.title + (top.where && top.where !== 'Plant' ? ', ' + top.where : '')
-      + (fin(top.kwh) ? ', ' + kwhTxt(top.kwh) : '') + (top.who ? ' (' + top.who + ')' : '') })]
-      : [el('span', { class: 'k', text: 'Present issues' }), el('span', { text: 'Nothing present at the end of the period.' })];
-    return rowShell(r, 'pv', [badge, plantCell(r, facts),
-      cell(sp1(en.vs_plan_pct), cls(en.vs_plan_pct), fin(en.vs_weather_pct) ? sp1(en.vs_weather_pct) + ' against the measured weather' : '',
-        el('span', { class: 'pf-sub' }, kwhTxt(en.without_switch_offs_kwh))),
-      cell([p1(pr.pct), conf], cls(prD), fin(pr.plan_pct) ? 'plan ' + p1(pr.plan_pct) : 'no plan value'),
-      lacks('availability') ? cell('\u2014', '', OLD) : cell(p1(av.technical_pct), '', 'technical', fin(av.all_pct) ? p1(av.all_pct) + ' including all curtailments' : ''),
-      lacks('findings') ? cell('\u2014', '', OLD) : el('div', { class: 'pf-c', role: 'cell' }, chips),
-      lacks('findings') ? cell('\u2014', '', OLD, notLoc != null ? kwhTxt(-notLoc) + ' not yet located' : '')
-        : cell(eurTxt(f.eur), '', fin(f.kwh) ? kwhTxt(f.kwh) + ' counted' : '', notLoc != null ? kwhTxt(-notLoc) + ' not yet located' : '')], note);
-  }
-
-  function bessRow(r) {
-    const s = r.s, pl = r.pl;
-    const facts = [s && s.power_kw ? nf1.format(s.power_kw / 1000) + ' MW' : '', pl.energy_mwh ? nf.format(pl.energy_mwh * 1000) + ' kWh' : '', pl.country].filter(Boolean).join(', ');
-    const rt = s && s.rating, L = rt && rt.letter;
-    const badge = L
-      ? el('div', { class: 'pf-c pf-badge', role: 'cell' },
-          el('span', { class: 'pf-letter rt-' + L,
-            title: 'Rating ' + L + ': the battery could not deliver ' + nf1.format(rt.pct) + ' % of its potential output for technical reasons.'
-              + ' A up to 2 %, B up to 4 %, C up to 6 %, D up to 8 %, E up to 12 %, F above.', text: L }),
-          el('span', { class: 'pf-sub', text: nf1.format(rt.pct) + ' % of potential' }))
-      : el('div', { class: 'pf-c pf-badge', role: 'cell' }, el('span', { class: 'pf-state ' + r.state, text: STATE_TXT[r.state] }));
-    if (!s) return rowShell(r, 'bess', [badge, plantCell(r, facts), noFigures(r)]);
-    const soh = s.soh || {}, av = s.availability || {}, us = s.usable || {}, f = s.findings || {};
-    const chips = el('div', { class: 'pf-chips', role: 'img', 'aria-label': (f.alarm || 0) + ' alarms, ' + (f.watch || 0) + ' to watch' },
-      el('span', { class: 'ch lv-alarm' + (f.alarm ? '' : ' z'), title: (f.alarm || 0) + ' alarm' + (f.alarm === 1 ? '' : 's'), text: String(f.alarm || 0) }),
-      el('span', { class: 'ch lv-watch' + (f.watch ? '' : ' z'), title: (f.watch || 0) + ' to watch', text: String(f.watch || 0) }));
-    const note = s.headline ? [el('span', { class: 'k', text: 'Verdict' }), el('span', { text: s.headline })] : null;
-    return rowShell(r, 'bess', [badge, plantCell(r, facts),
-      cell(p1(soh.pct), '', fin(soh.rate_pct_yr) ? sp1(soh.rate_pct_yr).replace(' %', ' %/yr') + (soh.provisional ? ', provisional' : '') : '', soh.basis === 'measured' ? 'measured capacity' : 'reported by the battery'),
-      cell(p1(s.rte_pct), '', 'round trip, including auxiliaries'),
-      cell(p1(av.pct, 2), '', 'of the storage capacity', av.excluded ? 'technical ' + p1(av.technical_pct, 2) : ''),
-      cell(kwhTxt(us.now_kwh), us.racks_off ? 'neg' : '', us.racks_off ? us.racks_off + ' of ' + us.racks + ' racks out of service' : fin(us.start_kwh) ? 'of ' + kwhTxt(us.start_kwh) + ' at the start' : ''),
-      el('div', { class: 'pf-c', role: 'cell' }, chips, el('span', { class: 'pf-sub', text: fin(f.info) && f.info ? f.info + ' for information' : '' }))], note);
   }
 
   // ---------------------------------------------------------------- findings
