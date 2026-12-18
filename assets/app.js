@@ -14,7 +14,7 @@
   const nf = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
   const nf1 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
 
-  const state = { orgs: [], org: null, plants: [], pubs: [], findings: [], plantById: {}, summaries: {}, admin: false, reload: false };
+  const state = { orgs: [], org: null, plants: [], pubs: [], findings: [], plantById: {}, summaries: {}, askable: new Set(), admin: false, reload: false };
 
   // ---------------------------------------------------------------- helpers
   function el(tag, props, ...kids) {
@@ -106,13 +106,16 @@
     $('org-name').textContent = o.name;
     document.title = o.name + ' | Lumina Energy client portal';
     const q = 'org_id=eq.' + encodeURIComponent(o.id);
-    const [plants, pubs, findings, sums] = await Promise.allSettled([
+    const [plants, pubs, findings, sums, asks] = await Promise.allSettled([
       P.select('plants', 'select=id,name,kind,capacity_mwp,energy_mwh,country&' + q + '&order=name.asc'),
       P.select('publications', 'select=id,plant_id,kind,title,period_start,period_end,storage_path,file_name,size_bytes,note,published_at&' + q + '&order=published_at.desc'),
       P.select('findings', 'select=id,plant_id,ref,title,category,eur_per_year,kwh_per_year,action,status,status_note,status_at,first_seen&' + q),
       // portfolio figures; a project without the summary column (migration 2026-12-08 not run) answers with an error
       P.select('publications', 'select=id,summary&kind=eq.dashboard&' + q),
+      // dashboards the question assistant can answer for (their text stored); an error without the column (2026-12-17)
+      P.select('publications', 'select=id&kind=eq.dashboard&facts=not.is.null&' + q),
     ]);
+    state.askable = new Set(asks.status === 'fulfilled' && Array.isArray(asks.value) ? asks.value.map(r => r.id) : []);
     state.plants = plants.status === 'fulfilled' ? plants.value : [];
     state.pubs = pubs.status === 'fulfilled' ? pubs.value : [];
     state.findings = findings.status === 'fulfilled' ? findings.value : [];
@@ -355,20 +358,24 @@
       .filter(f => (!plantSel || f.plant_id === plantSel) && (!statusSel || f.status === statusSel))
       .sort((a, b) => (Number(b.eur_per_year) || 0) - (Number(a.eur_per_year) || 0));
 
-    const openOnes = all.filter(f => f.status === 'open' || f.status === 'in_progress');
+    // Losses are each plant's latest period (eur_per_year / kwh_per_year are historical column names): a € total is
+    // shown only while the findings in view belong to one plant, since periods of different plants do not add up.
+    const inView = all.filter(f => !plantSel || f.plant_id === plantSel);
+    const onePlant = new Set(inView.map(f => f.plant_id)).size === 1;
+    const openOnes = inView.filter(f => f.status === 'open' || f.status === 'in_progress');
     const openEur = openOnes.reduce((s, f) => s + (Number(f.eur_per_year) || 0), 0);
     $('f-totals').replaceChildren(...(all.length ? [
       el('div', null, el('b', { text: nf.format(openOnes.length) }), 'open or in progress'),
-      el('div', null, el('b', { text: nf.format(openEur) }), 'EUR/yr still open'),
-      el('div', null, el('b', { text: nf.format(all.filter(f => f.status === 'fixed').length) }), 'fixed'),
-    ] : []));
+      onePlant && el('div', { id: 'f-open-eur' }, el('b', { text: '€ ' + nf.format(openEur) }), 'still open in the latest period'),
+      el('div', null, el('b', { text: nf.format(inView.filter(f => f.status === 'fixed').length) }), 'fixed'),
+    ].filter(Boolean) : []));
 
     const box = $('findings');
     $('sec-findings').hidden = !all.length;           // nothing published: the section stays out of the way
     if (!all.length) { box.replaceChildren(); return; }
     if (!rows.length) { box.replaceChildren(el('p', { class: 'empty', text: 'No findings match this filter.' })); return; }
-    const head = el('tr', null, el('th', { text: 'Finding' }), el('th', { class: 'num', text: 'Loss, EUR/yr' }),
-      el('th', { class: 'num', text: 'Loss, kWh/yr' }), el('th', { text: 'Recommended action' }), el('th', { text: 'Status' }));
+    const head = el('tr', null, el('th', { text: 'Finding' }), el('th', { class: 'num', text: 'Loss in the period, €' }),
+      el('th', { class: 'num', text: 'Loss in the period, kWh' }), el('th', { text: 'Recommended action' }), el('th', { text: 'Status' }));
     box.replaceChildren(el('table', { class: 'findings' }, el('thead', null, head), el('tbody', null, rows.map(findingRow))));
   }
 
@@ -409,13 +416,14 @@
 
   function renderTotalsOnly() {
     const keepPlant = $('f-plant').value, keepStatus = $('f-status').value;
-    const all = state.findings;
-    const openOnes = all.filter(f => f.status === 'open' || f.status === 'in_progress');
+    const inView = state.findings.filter(f => !keepPlant || f.plant_id === keepPlant);
+    const openOnes = inView.filter(f => f.status === 'open' || f.status === 'in_progress');
     const vals = $('f-totals').querySelectorAll('b');
-    if (vals.length === 3) {
+    if (vals.length) {
       vals[0].textContent = nf.format(openOnes.length);
-      vals[1].textContent = nf.format(openOnes.reduce((s, f) => s + (Number(f.eur_per_year) || 0), 0));
-      vals[2].textContent = nf.format(all.filter(f => f.status === 'fixed').length);
+      const eur = $('f-open-eur');
+      if (eur) eur.querySelector('b').textContent = '€ ' + nf.format(openOnes.reduce((s, f) => s + (Number(f.eur_per_year) || 0), 0));
+      vals[vals.length - 1].textContent = nf.format(inView.filter(f => f.status === 'fixed').length);
     }
     $('f-plant').value = keepPlant; $('f-status').value = keepStatus;
   }
@@ -483,6 +491,7 @@
     document.body.style.overflow = 'hidden';
     $('v-title').replaceChildren(document.createTextNode(plantName(pub.plant_id) || pub.title),
       el('span', { class: 'meta', text: [pub.title !== plantName(pub.plant_id) ? pub.title : '', period(pub)].filter(Boolean).join(', ') }));
+    askReset(pub);
     $('v-loading').hidden = false;
     $('v-bar').style.width = '0';
     $('v-status').textContent = 'Loading the dashboard...';
@@ -667,7 +676,77 @@
     odSendSet(b);
   }
 
+  // ---------------------------------------------------------------- question assistant (prototype, 2026-12-17)
+  // A question about the open dashboard goes to the Edge Function "ask", which answers from that dashboard's text only.
+  // The conversation lives on this page; the last exchanges go along so a follow-up question has its context.
+  // ask.gen counts resets: an answer that comes back after the viewer moved on (or reopened the same dashboard)
+  // belongs to an older conversation and is dropped
+  const ask = { pub: null, history: [], busy: false, gen: 0 };
+  function askReset(pub) {
+    ask.pub = pub; ask.history = []; ask.busy = false; ask.gen++;
+    $('ask-send').disabled = false;
+    $('ask-log').replaceChildren();
+    $('ask-q').value = '';
+    askCount();
+    $('ask').hidden = true;
+    $('v-ask').setAttribute('aria-expanded', 'false');
+    $('v-ask').hidden = !(pub && pub.kind === 'dashboard' && state.askable.has(pub.id));
+  }
+  function askCount() {
+    const n = $('ask-q').value.length;
+    $('ask-count').textContent = n > 800 ? nf.format(1000 - n) + ' characters left' : '';
+  }
+  function askToggle(open) {
+    $('ask').hidden = !open;
+    $('v-ask').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) $('ask-q').focus();
+  }
+  function askMailto(question) {
+    const name = (ask.pub && (plantName(ask.pub.plant_id) || ask.pub.title)) || 'a plant';
+    return 'mailto:info@lumina-energy.eu?subject=' + encodeURIComponent('Question about ' + name)
+      + '&body=' + encodeURIComponent(question + '\n\n(' + (ask.pub ? ask.pub.title + ', ' + period(ask.pub) : '') + ')');
+  }
+  async function askSend(ev) {
+    ev.preventDefault();
+    const question = $('ask-q').value.trim();
+    if (!question || ask.busy || !ask.pub) return;
+    const pub = ask.pub, gen = ask.gen;
+    ask.busy = true;
+    $('ask-send').disabled = true;
+    const log = $('ask-log');
+    log.append(el('div', { class: 'ask-q', text: question }));
+    const a = el('div', { class: 'ask-a wait', text: 'Reading the dashboard...' });
+    log.append(a);
+    log.scrollTop = log.scrollHeight;
+    $('ask-q').value = '';
+    askCount();
+    const more = () => el('a', { class: 'ask-more', href: askMailto(question), text: 'Send this question to Lumina' });
+    try {
+      const r = await P.fn('ask', { publication: pub.id, question, history: ask.history }) || {};
+      if (ask.gen !== gen) return;                                  // the viewer moved on: an older conversation
+      a.className = 'ask-a';
+      a.replaceChildren(document.createTextNode(String(r.answer || 'No answer came back.')), more());
+      if (r.status === 'answered') ask.history.push({ q: question, a: String(r.answer) });
+    } catch (e) {
+      if (ask.gen !== gen) return;
+      if (e && e.status === 401) { location.replace('index.html'); return; }
+      a.className = 'ask-a err';
+      const msg = e && e.status === 0 ? 'No connection. Please try again.'
+        : (e && e.message && e.status && e.status < 500 ? e.message.charAt(0).toUpperCase() + e.message.slice(1) + '.'
+          : 'The assistant did not answer. Please try again, or send the question to Lumina.');
+      a.replaceChildren(document.createTextNode(msg), more());
+    } finally {
+      if (ask.gen === gen) { ask.busy = false; $('ask-send').disabled = false; log.scrollTop = log.scrollHeight; }
+    }
+  }
+  $('v-ask').addEventListener('click', () => askToggle($('ask').hidden));
+  $('ask-close').addEventListener('click', () => askToggle(false));
+  $('ask-form').addEventListener('submit', askSend);
+  $('ask-q').addEventListener('input', askCount);
+  $('ask-q').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('ask-form').requestSubmit(); } });
+
   function hideView() {
+    askReset(null);
     closeFrame();
     pushed = false;
     $('viewer').hidden = true;
@@ -718,7 +797,11 @@
     else { history.replaceState(null, '', location.pathname + location.search); hideView(); }
   });
   $('v-full').addEventListener('click', () => { if (frame && frame.requestFullscreen) frame.requestFullscreen().catch(() => {}); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('viewer').hidden && !document.fullscreenElement) $('v-back').click(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || $('viewer').hidden || document.fullscreenElement) return;
+    if (!$('ask').hidden && $('ask').contains(document.activeElement)) { askToggle(false); $('v-ask').focus(); return; }   // Escape in the question panel closes the panel only
+    $('v-back').click();
+  });
 
   // ---------------------------------------------------------------- sign out
   $('signout').addEventListener('click', async () => { await P.signOut(false); location.replace('index.html'); });

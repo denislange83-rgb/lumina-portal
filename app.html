@@ -11,7 +11,7 @@
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="assets/fonts.css">
-<link rel="stylesheet" href="assets/portal.css?v=202612131443">
+<link rel="stylesheet" href="assets/portal.css?v=202612181322">
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
@@ -43,7 +43,7 @@
     </section>
 
     <section class="sec wide" id="sec-findings" aria-labelledby="h-findings">
-      <h2 id="h-findings">Findings<small>Ranked by yearly loss</small></h2>
+      <h2 id="h-findings">Findings<small>Largest loss first, in each plant's latest period</small></h2>
       <div>
         <div class="totals" id="f-totals"></div>
         <div class="filters" id="f-filters" hidden>
@@ -176,16 +176,29 @@
   <div class="vbar">
     <button class="linkbtn" id="v-back" type="button">Back to overview</button>
     <div class="title" id="v-title"></div>
+    <button class="btn ghost small" id="v-ask" type="button" hidden aria-controls="ask" aria-expanded="false">Ask about this plant</button>
     <button class="btn ghost small" id="v-full" type="button">Full screen</button>
   </div>
   <div class="vbody" id="v-body">
     <div class="loading" id="v-loading"><span id="v-status">Loading the dashboard...</span><div class="bar"><i id="v-bar"></i></div></div>
+    <aside class="ask" id="ask" hidden aria-label="Ask about this plant">
+      <div class="ask-head">
+        <div><div class="ask-title">Ask about this plant</div>
+          <p class="ask-note">Figures come only from this dashboard, with the sheet to check each one on. Possible causes to check come from general operations experience and are marked as such. Questions and answers are kept so Lumina can review them.</p></div>
+        <button class="linkbtn" id="ask-close" type="button" aria-label="Close">Close</button>
+      </div>
+      <div class="ask-log" id="ask-log" aria-live="polite"></div>
+      <form class="ask-form" id="ask-form">
+        <textarea id="ask-q" rows="3" maxlength="1000" placeholder="For example: what should we do first? Which devices are off, and why? Is the plant getting better or worse?" required></textarea>
+        <div class="ask-row"><span class="ask-count" id="ask-count"></span><button class="btn small" id="ask-send" type="submit">Ask</button></div>
+      </form>
+    </aside>
   </div>
 </div>
 
-<script src="config.js?v=202612131443"></script>
-<script src="assets/api.js?v=202612131443"></script>
-<script src="assets/access.js?v=202612131443"></script>
-<script src="assets/app.js?v=202612131443"></script>
+<script src="config.js?v=202612181322"></script>
+<script src="assets/api.js?v=202612181322"></script>
+<script src="assets/access.js?v=202612181322"></script>
+<script src="assets/app.js?v=202612181322"></script>
 </body>
 </html>
