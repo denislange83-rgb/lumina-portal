@@ -11,7 +11,7 @@
 <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="assets/fonts.css">
-<link rel="stylesheet" href="assets/portal.css?v=202612181322">
+<link rel="stylesheet" href="assets/portal.css?v=202612181807">
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
@@ -176,14 +176,13 @@
   <div class="vbar">
     <button class="linkbtn" id="v-back" type="button">Back to overview</button>
     <div class="title" id="v-title"></div>
-    <button class="btn ghost small" id="v-ask" type="button" hidden aria-controls="ask" aria-expanded="false">Ask about this plant</button>
     <button class="btn ghost small" id="v-full" type="button">Full screen</button>
   </div>
   <div class="vbody" id="v-body">
     <div class="loading" id="v-loading"><span id="v-status">Loading the dashboard...</span><div class="bar"><i id="v-bar"></i></div></div>
-    <aside class="ask" id="ask" hidden aria-label="Ask about this plant">
+    <aside class="ask" id="ask" hidden aria-label="Ask LuMi">
       <div class="ask-head">
-        <div><div class="ask-title">Ask about this plant</div>
+        <div><div class="ask-title"><span class="lumi-mark" aria-hidden="true"></span>Ask LuMi</div>
           <p class="ask-note">Figures come only from this dashboard, with the sheet to check each one on. Possible causes to check come from general operations experience and are marked as such. Questions and answers are kept so Lumina can review them.</p></div>
         <button class="linkbtn" id="ask-close" type="button" aria-label="Close">Close</button>
       </div>
@@ -194,11 +193,23 @@
       </form>
     </aside>
   </div>
+  <!-- Ask LuMi (Denis, 2026-12-18: design C): a question bar under the dashboard, with ready-made questions -->
+  <form class="lumi-bar" id="lumi-bar" hidden aria-label="Ask LuMi about this plant">
+    <div class="lumi-row"><span class="lumi-mark" aria-hidden="true"></span>
+      <input id="lumi-input" type="text" maxlength="1000" autocomplete="off" placeholder="Ask LuMi about this plant">
+      <button class="btn small" type="submit">Ask</button></div>
+    <div class="lumi-chips" id="lumi-chips">
+      <button type="button" class="lumi-chip">What should we do first?</button>
+      <button type="button" class="lumi-chip">Which devices should we watch?</button>
+      <button type="button" class="lumi-chip">Is the plant getting better or worse?</button>
+      <button type="button" class="lumi-open linkbtn" id="lumi-open" hidden aria-controls="ask">Show the conversation</button>
+    </div>
+  </form>
 </div>
 
-<script src="config.js?v=202612181322"></script>
-<script src="assets/api.js?v=202612181322"></script>
-<script src="assets/access.js?v=202612181322"></script>
-<script src="assets/app.js?v=202612181322"></script>
+<script src="config.js?v=202612181807"></script>
+<script src="assets/api.js?v=202612181807"></script>
+<script src="assets/access.js?v=202612181807"></script>
+<script src="assets/app.js?v=202612181807"></script>
 </body>
 </html>

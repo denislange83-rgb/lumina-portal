@@ -682,6 +682,8 @@
   // ask.gen counts resets: an answer that comes back after the viewer moved on (or reopened the same dashboard)
   // belongs to an older conversation and is dropped
   const ask = { pub: null, history: [], busy: false, gen: 0 };
+  // Ask LuMi (Denis, 2026-12-18, design C of three): a question bar under the dashboard with ready-made questions; a
+  // question typed there or a tap on one opens the answer panel and is asked at once
   function askReset(pub) {
     ask.pub = pub; ask.history = []; ask.busy = false; ask.gen++;
     $('ask-send').disabled = false;
@@ -689,8 +691,12 @@
     $('ask-q').value = '';
     askCount();
     $('ask').hidden = true;
-    $('v-ask').setAttribute('aria-expanded', 'false');
-    $('v-ask').hidden = !(pub && pub.kind === 'dashboard' && state.askable.has(pub.id));
+    const can = !!(pub && pub.kind === 'dashboard' && state.askable.has(pub.id));
+    $('lumi-bar').hidden = !can;
+    $('lumi-open').hidden = true;
+    const name = pub ? (plantName(pub.plant_id) || '') : '';
+    $('lumi-input').placeholder = name ? `Ask LuMi about ${name}` : 'Ask LuMi about this plant';
+    $('lumi-input').value = '';
   }
   function askCount() {
     const n = $('ask-q').value.length;
@@ -698,8 +704,18 @@
   }
   function askToggle(open) {
     $('ask').hidden = !open;
-    $('v-ask').setAttribute('aria-expanded', open ? 'true' : 'false');
+    const can = !!(ask.pub && state.askable.has(ask.pub.id));
+    $('lumi-bar').hidden = open || !can;                             // the bar's question moves into the panel
+    $('lumi-open').hidden = open || !$('ask-log').children.length;   // back to the answers so far, once there are some
+    $('lumi-open').setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) $('ask-q').focus();
+  }
+  function lumiAsk(text) {
+    const q = String(text || '').trim();
+    if (!q) return;
+    askToggle(true);
+    $('ask-q').value = q;
+    askSend({ preventDefault() {} });
   }
   function askMailto(question) {
     const name = (ask.pub && (plantName(ask.pub.plant_id) || ask.pub.title)) || 'a plant';
@@ -739,7 +755,9 @@
       if (ask.gen === gen) { ask.busy = false; $('ask-send').disabled = false; log.scrollTop = log.scrollHeight; }
     }
   }
-  $('v-ask').addEventListener('click', () => askToggle($('ask').hidden));
+  $('lumi-bar').addEventListener('submit', ev => { ev.preventDefault(); const v = $('lumi-input').value; $('lumi-input').value = ''; lumiAsk(v); });
+  $('lumi-chips').addEventListener('click', ev => { const b = ev.target.closest('.lumi-chip'); if (b) lumiAsk(b.textContent); });
+  $('lumi-open').addEventListener('click', () => askToggle(true));
   $('ask-close').addEventListener('click', () => askToggle(false));
   $('ask-form').addEventListener('submit', askSend);
   $('ask-q').addEventListener('input', askCount);
@@ -799,7 +817,7 @@
   $('v-full').addEventListener('click', () => { if (frame && frame.requestFullscreen) frame.requestFullscreen().catch(() => {}); });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || $('viewer').hidden || document.fullscreenElement) return;
-    if (!$('ask').hidden && $('ask').contains(document.activeElement)) { askToggle(false); $('v-ask').focus(); return; }   // Escape in the question panel closes the panel only
+    if (!$('ask').hidden && $('ask').contains(document.activeElement)) { askToggle(false); if (!$('lumi-bar').hidden) $('lumi-input').focus(); return; }   // Escape in the panel closes the panel only   // Escape in the question panel closes the panel only
     $('v-back').click();
   });
 
